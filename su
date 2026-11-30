@@ -1,0 +1,22 @@
+#!/system/bin/sh
+# TMT su shim — forwards to TMT rootd (127.0.0.1:57570).
+# Commands run uid=0 under u:r:shell:s0 (runcon) so binder services
+# (pm/settings/service) work — Transsion servicemanager only answers shell ctx.
+ENVLINE='export ANDROID_DATA=/data ANDROID_ROOT=/system ANDROID_STORAGE=/storage HOME=/data/local/tmp PATH=/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/odm/bin:/vendor/bin:/vendor/xbin'
+case "$1" in
+  -v|-V|--version) echo "TMTSU:1.1 (rootd)"; exit 0;;
+esac
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -c) shift; break;;
+    -|--|root|shell|0|2000) shift;;
+    *) break;;
+  esac
+done
+if [ $# -eq 0 ]; then
+  (echo "$ENVLINE"; echo 'runcon u:r:shell:s0 /system/bin/sh'; cat; echo exit) | nc 127.0.0.1 57570
+else
+  ENC=$(printf '%s' "$*" | base64 | tr -d '\n')
+  (echo "$ENVLINE"; echo "runcon u:r:shell:s0 /system/bin/sh -c \"\$(echo $ENC | base64 -d)\""; echo exit) | nc 127.0.0.1 57570
+fi
+exit 0
